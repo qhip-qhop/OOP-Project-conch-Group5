@@ -459,8 +459,12 @@ export default function QuizPage() {
     setQuestions([])
     setAnswers({})
     setTimings({})
+    setRemainingTimes({})
     setCurrentIndex(0)
     setTopic('')
+
+    setSessionId(null)
+    localStorage.removeItem('quiz_session_id')
   }
 
   const handleCloseQuiz = () => {
@@ -477,9 +481,14 @@ export default function QuizPage() {
     if (sessionId) {
       try {
         const raw = localStorage.getItem('quiz_history')
-        const history: QuizSession[] = raw
-          ? JSON.parse(raw)
-          : []
+        const history: QuizSession[] = raw ? JSON.parse(raw) : []
+
+        const finalTimings = {
+          ...timings,
+          [currentIndex]:
+            (timings[currentIndex] ?? 0) +
+            (Date.now() - questionStartedAt.current),
+        }
 
         const updated = history.map((item) =>
           item.id === sessionId
@@ -487,17 +496,13 @@ export default function QuizPage() {
                 ...item,
                 answers,
                 currentIndex,
-                isFinished: false,
-                timings,
-                score: getScore(questions, answers).correct,
+                isFinished,
+                timings: finalTimings,
               }
             : item
         )
 
-        localStorage.setItem(
-          'quiz_history',
-          JSON.stringify(updated)
-        )
+        localStorage.setItem('quiz_history', JSON.stringify(updated))
       } catch (err) {
         console.error('Failed to save quiz before closing:', err)
       }

@@ -48,6 +48,10 @@ const SETTINGS_LIST = [
 			key: 'backTracking',
 			label: 'back tracking',
 			options: ['on','off'] 
+		},
+		{ key: 'instantReveal',
+			label: 'instant answer feedback',
+			options: ['off', 'on']
 		}
     ],
   },
@@ -101,11 +105,7 @@ const SETTINGS_LIST = [
 		{ key: 'autoNext',
 			label: 'auto-advance on select',
 			options: ['off', 'on']
-		},
-		{ key: 'instantReveal',
-			label: 'instant answer feedback',
-			options: ['off', 'on']
-		},
+		}
     ],
   }
 ]
