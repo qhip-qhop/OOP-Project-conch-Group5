@@ -40,6 +40,7 @@ const getSavedSettings = () => {
   }
 }
 
+
 function readStored<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
@@ -51,6 +52,8 @@ function readStored<T>(key: string, fallback: T): T {
 
 export default function QuizPage() {
   const savedSettings = getSavedSettings()
+  const [submittedAnswers, setSubmittedAnswers] = useState<Record<number, boolean>>({})
+  const instantReveal = savedSettings.instantReveal === 'on'
 
   const [difficulty, setDifficulty] = useState(
     () => savedSettings.defaultDifficulty || 'easy'
@@ -277,9 +280,33 @@ export default function QuizPage() {
   }, [])
 
   const handleSelectChoice = (choice: string) => {
+    if (submittedAnswers[currentIndex]) return
+
     setAnswers((prev) => ({
       ...prev,
       [currentIndex]: choice,
+    }))
+
+    if (
+      instantReveal &&
+      (currentQuestion.type === 'mc' ||
+        currentQuestion.type === 'true/false')
+    ) {
+      setSubmittedAnswers((prev) => ({
+        ...prev,
+        [currentIndex]: true,
+      }))
+    }
+  }
+
+  const handleSubmitAnswer = () => {
+  const answer = answers[currentIndex]
+
+  if (!answer || !answer.trim()) return
+
+  setSubmittedAnswers((prev) => ({
+      ...prev,
+      [currentIndex]: true,
     }))
   }
 
@@ -513,6 +540,16 @@ export default function QuizPage() {
 
   const currentQuestion = questions[currentIndex]
   const isLastQuestion = currentIndex === questions.length - 1
+  const hasAnswered =
+  answers[currentIndex] !== undefined &&
+  answers[currentIndex].trim() !== ''
+
+  const currentIsCorrect = hasAnswered && isCorrect(currentQuestion, answers[currentIndex])
+  const isAnswerSubmitted = submittedAnswers[currentIndex] ?? false
+
+  const isAnswerCorrect =
+    isAnswerSubmitted &&
+    isCorrect(currentQuestion, answers[currentIndex] ?? '')
 
   return (
     <div className="w-full">
@@ -573,20 +610,25 @@ export default function QuizPage() {
               )}
             </div>
 
-            <QuestionCard
-              id={currentQuestion.id}
-              type={currentQuestion.type}
-              question={currentQuestion.question}
-              choices={currentQuestion.choices}
-              selectedChoice={answers[currentIndex]}
-              onSelectChoice={handleSelectChoice}
-              onNext={handleNext}
-              onPrev={handlePrev}
-              onFinish={handleFinish}
-              isFirstQuestion={currentIndex === 0 || !allowBackTracking}
-              isLastQuestion={isLastQuestion}
-            />
+          <QuestionCard
+            id={currentQuestion.id}
+            type={currentQuestion.type}
+            question={currentQuestion.question}
+            choices={currentQuestion.choices}
+            selectedChoice={answers[currentIndex]}
+            onSelectChoice={handleSelectChoice}
+            onSubmitAnswer={handleSubmitAnswer}
+            instantReveal={instantReveal}
+            isAnswerSubmitted={isAnswerSubmitted}
+            isAnswerCorrect={isAnswerCorrect}
+            onNext={handleNext}
+            onPrev={handlePrev}
+            onFinish={handleFinish}
+            isFirstQuestion={currentIndex === 0 || !allowBackTracking}
+            isLastQuestion={isLastQuestion}
+          />
           </div>
+
         )}
 
         {showQuestions && currentQuestion && isAnswering && isFinished && (

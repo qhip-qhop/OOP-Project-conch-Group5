@@ -17,6 +17,10 @@ interface QuestionCardProps {
   onPrev: () => void
   isFirstQuestion: boolean
   isLastQuestion: boolean
+  onSubmitAnswer: () => void
+  instantReveal: boolean
+  isAnswerSubmitted: boolean
+  isAnswerCorrect: boolean
 }
 
 const typeNames: Record<QuestionType, string> = {
@@ -33,11 +37,16 @@ export default function QuestionCard({
   choices,
   selectedChoice = '',
   onSelectChoice,
+  onSubmitAnswer,
+  instantReveal,
+  isAnswerSubmitted,
+  isAnswerCorrect,
   onNext,
   onFinish,
   onPrev,
   isFirstQuestion,
   isLastQuestion,
+  
 }: QuestionCardProps) {
   const [isFocused, setIsFocused] = useState(false)
   const [deletedChars, setDeletedChars] = useState<
@@ -116,6 +125,7 @@ export default function QuestionCard({
             <input
               type="text"
               value={selectedChoice}
+              disabled={instantReveal && isAnswerSubmitted}
               onChange={(e) => handleFillChange(e.target.value)}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
@@ -125,7 +135,7 @@ export default function QuestionCard({
                   : 'Type your answer...'
               }
               spellCheck="false"
-              className="relative z-10 w-full p-4 rounded-2xl bg-light-bg dark:bg-dark-bg outline-none text-light-text dark:text-dark-text font-mono selection:bg-light-text selection:text-light-bg dark:selection:bg-dark-text dark:selection:text-dark-bg"
+              className="relative z-10 w-full p-4 rounded-2xl bg-light-bg dark:bg-dark-bg outline-none text-light-text dark:text-dark-text font-mono selection:bg-light-text selection:text-light-bg dark:selection:bg-dark-text dark:selection:text-dark-bg disabled:opacity-70"
             />
 
             <div className="absolute inset-0 pointer-events-none z-20">
@@ -157,26 +167,63 @@ export default function QuestionCard({
                 <button
                   key={choice}
                   type="button"
+                  disabled={instantReveal && isAnswerSubmitted}
                   onClick={() =>
                     type === 'checkbox'
                       ? toggleChoice(choice)
                       : onSelectChoice(choice)
                   }
-                  className={`flex cursor-pointer items-center gap-3 p-4 w-full rounded-2xl transition-all duration-200 ease-in-out
-                      dark:hover:bg-light-bar/10 hover:bg-dark-bar/10 text-left text-light-text dark:text-dark-text ${
-                    isSelected ? 'dark:bg-light-bar/10 bg-dark-bar/10' : 'hover:opacity-90'
-                  }`}
+                  className={`flex items-center gap-3 p-4 w-full rounded-2xl transition-all duration-200 ease-in-out
+                    text-left text-light-text dark:text-dark-text
+                    ${
+                      isSelected
+                        ? 'dark:bg-light-bar/10 bg-dark-bar/10'
+                        : 'hover:bg-dark-bar/10 dark:hover:bg-light-bar/10'
+                    }
+                    ${
+                      instantReveal && isAnswerSubmitted
+                        ? 'cursor-not-allowed'
+                        : 'cursor-pointer'
+                    }`}
                 >
                   <div
                     className={`w-5 h-5 shrink-0 border-2 border-light-text dark:border-dark-text transition-all duration-200 ${
-                      type === 'checkbox' ? 'rounded-md': 'rounded-full'} ${
-                      isSelected ? 'bg-light-text dark:bg-dark-text' : '' }`}
+                      type === 'checkbox' ? 'rounded-md' : 'rounded-full'
+                    } ${
+                      isSelected ? 'bg-light-text dark:bg-dark-text' : ''
+                    }`}
                   />
 
                   <span>{choice}</span>
                 </button>
               )
             })}
+          </div>
+        )}
+
+        {instantReveal && isAnswerSubmitted && (
+          <div
+            className={`flex items-center gap-3 p-4 rounded-2xl ${
+              isAnswerCorrect
+                ? 'bg-green-500/10 text-green-600 dark:text-green-400'
+                : 'bg-red-500/10 text-red-600 dark:text-red-400'
+            }`}
+          >
+            <span className="material-symbols-outlined">
+              {isAnswerCorrect ? '✓' : '✕'}
+            </span>
+
+            <div>
+              <p className="font-bold">
+                {isAnswerCorrect ? 'Correct!' : 'Incorrect!'}
+              </p>
+
+              <p className="text-sm opacity-80">
+                {isAnswerCorrect
+                  ? 'Great job! Your answer is correct.'
+                  : 'Your answer is incorrect.'}
+              </p>
+            </div>
           </div>
         )}
 
