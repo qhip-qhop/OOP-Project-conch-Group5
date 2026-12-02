@@ -5,6 +5,7 @@ import { type QuizSession } from './QuizPage'
 const ITEMS_PER_PAGE = 5
 
 export default function HistoryPage() {
+
   const [history, setHistory] = useState<QuizSession[]>([])
   const [search, setSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -23,7 +24,6 @@ export default function HistoryPage() {
   const navigate = useNavigate()
 
   const onSelectQuiz = (session: QuizSession) => {
-    localStorage.setItem('is_answering', 'true')
     navigate('/', { state: { session } })
   }
 
@@ -34,6 +34,31 @@ export default function HistoryPage() {
       item.date.toLowerCase().includes(query)
     )
   })
+
+  const handleRetake = (session: QuizSession) => {
+    navigate('/', {
+      state: {
+        session: {
+          ...session,
+          answers: {},
+          currentIndex: 0,
+          isFinished: false,
+          timings: {},
+          score: 0,
+        },
+      },
+    })
+  }
+
+
+  const handleDelete = (id: string) => {
+    if (!window.confirm('Are you sure you want to delete this quiz?')) return
+
+    const updatedHistory = history.filter((item) => item.id !== id)
+
+    setHistory(updatedHistory)
+    localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
+  }
 
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE)
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
@@ -69,12 +94,13 @@ export default function HistoryPage() {
           </div>
 
           <div className="rounded-2xl flex p-4 flex-col w-full">
-            <div className="**:w-full flex w-full justify-evenly p-2 text-xs uppercase opacity-40 font-bold">
-              <div className="flex-1">date</div>
-              <div className="flex-3">topic</div>
+            <div className=":w-full flex justify-evenly p-2 text-xs uppercase opacity-40 font-bold">
+              <div className="flex-2">date</div>
+              <div className="flex-4">topic</div>
               <div className="flex-1">mode</div>
               <div className="flex-1">difficulty</div>
               <div className="flex-1">score</div>
+              <div className="w-10"> </div>
             </div>
 
             {paginatedItems.length === 0 ? (
@@ -83,19 +109,54 @@ export default function HistoryPage() {
               </div>
             ) : (
               paginatedItems.map((item) => (
-                <div
-                  className="**:flex *:w-full opacity-70 hover:opacity-100 transition-all flex w-full p-4 hover:bg-dark-bar/30 duration-200 cursor-pointer rounded-2xl"
-                  onClick={() => onSelectQuiz(item)}
-                  key={item.id}
-                >
-                  <div className="flex-1">{item.date}</div>
-                  <div className="flex-3 truncate pr-2">{item.topic}</div>
-                  <div className="flex-1">{item.mode}</div>
-                  <div className="flex-1">{item.difficulty}</div>
-                  <div className="flex-1">
-                    {item.score}/{item.totalQuestions}
-                  </div>
+              <div
+                className="opacity-80 hover:opacity-90 transition-all flex w-full p-4 hover:bg-dark-bar/30 duration-200 cursor-pointer rounded-2xl items-center"
+                onClick={() => onSelectQuiz(item)}
+                key={item.id}
+              >
+                <div className="flex-2">{item.date}</div>
+                <div className="flex-4">{item.topic}</div>
+                <div className="flex-1">{item.mode}</div>
+                <div className="flex-1">{item.difficulty}</div>
+                <div className="flex-1">
+                  {item.score}/{item.totalQuestions}
                 </div>
+
+                <div
+                  className="w-10 relative flex justify-center"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <details className="group relative">
+                    <summary className="list-none cursor-pointer text-lg px-2 py-1 rounded-lg hover:bg-gray-200 dark:hover:bg-white/10 transition-colors">
+                      ⋮
+                    </summary>
+
+                    <div className="absolute right-0 top-full mt-2 w-32 rounded-xl border cursor-pointer border-gray-200 dark:border-white/10 bg-white dark:bg-dark-bar color-light-text dark:color-dark-text shadow-xl z-50 overflow-hidden origin-top-right transition-all duration-300 ease-out opacity-0 scale-95 translate-y-1 group-open:opacity-100 group-open:scale-100 group-open:translate-y-0">
+                      <button
+                        type="button"
+                        onClick={() => handleRetake(item)}
+                        className="cursor-pointer w-full flex items-center gap-2 text-left px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-xs">
+                          repeat
+                        </span>
+                        Retake
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        className="cursor-pointer w-full flex items-center gap-2 text-left px-4 py-2 text-sm text-red-500 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-xs">
+                          delete
+                        </span>
+                        Delete
+                      </button>
+                    </div>
+                  </details>
+                </div>
+              </div>
               ))
             )}
           </div>
@@ -111,7 +172,7 @@ export default function HistoryPage() {
                   type="button"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="text-base px-3 py-1 rounded-xl hover:opacity-100 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                  className="text-base px-3 py-1 rounded-xl hover:opacity-100 disabled:opacity-30 cursor-pointer"
                 >
                   prev
                 </button>

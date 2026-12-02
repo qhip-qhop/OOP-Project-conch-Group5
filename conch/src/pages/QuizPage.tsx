@@ -25,6 +25,10 @@ export interface QuizSession {
   score: number
   questions: QuizQuestion[]
   answers: Record<number, string>
+
+  currentIndex?: number
+  isFinished?: boolean
+  timings?: Record<number, number>
 }
 
 const getSavedSettings = () => {
@@ -159,31 +163,74 @@ export default function QuizPage() {
 
   useEffect(() => {
     if (location.state?.session) {
-      const { session } = location.state as { session: QuizSession }
+      const { session } = location.state as {
+        session: QuizSession
+      }
 
       setQuestions(session.questions)
       setAnswers(session.answers || {})
-      setCurrentIndex(0)
+      setTopic(session.topic)
       setSessionId(session.id)
+
+      const savedIndex = session.currentIndex ?? 0
+
+      setCurrentIndex(
+        Math.min(savedIndex, session.questions.length - 1)
+      )
+
+      const completed =
+        session.isFinished ??
+        (Object.keys(session.answers || {}).length >=
+          session.totalQuestions)
+
+      setIsFinished(completed)
+
+      setTimings(session.timings || {})
+
       setShowQuestions(true)
-      setIsFinished(false)
-      setTimings({})
+      setIsAnswering(true)
+
       questionStartedAt.current = Date.now()
+
       localStorage.setItem('quiz_session_id', session.id)
     }
   }, [location.state])
 
   useEffect(() => {
     if (!sessionId) return
-    const raw = localStorage.getItem('quiz_history')
-    if (!raw) return
 
-    const history: QuizSession[] = JSON.parse(raw)
-    const updated = history.map((item) =>
-      item.id === sessionId ? { ...item, answers } : item
-    )
-    localStorage.setItem('quiz_history', JSON.stringify(updated))
-  }, [answers, sessionId])
+    try {
+      const raw = localStorage.getItem('quiz_history')
+      if (!raw) return
+
+      const history: QuizSession[] = JSON.parse(raw)
+
+      const updated = history.map((item) =>
+        item.id === sessionId
+          ? {
+              ...item,
+              answers,
+              currentIndex,
+              isFinished,
+              timings,
+            }
+          : item
+      )
+
+      localStorage.setItem(
+        'quiz_history',
+        JSON.stringify(updated)
+      )
+    } catch (err) {
+      console.error('Failed to save quiz progress:', err)
+    }
+  }, [
+    answers,
+    currentIndex,
+    isFinished,
+    timings,
+    sessionId,
+  ])
 
   const clearTransitionTimers = () => {
     transitionTimers.current.forEach((timer) => window.clearTimeout(timer))
@@ -342,7 +389,6 @@ export default function QuizPage() {
         throw new Error('No questions were generated.')
       }
 
-      // Store generated topic and questions
       setTopic(data.topic)
       setQuestions(data.questions)
       setAnswers({})
@@ -362,6 +408,10 @@ export default function QuizPage() {
         score: 0,
         questions: data.questions,
         answers: {},
+
+        currentIndex: 0,
+        isFinished: false,
+        timings: {},
       }
 
       setSessionId(newSession.id)
@@ -414,10 +464,43 @@ export default function QuizPage() {
   }
 
   const handleCloseQuiz = () => {
-    const shouldConfirm = (getSavedSettings().confirmExit ?? 'on') === 'on'
+    const shouldConfirm =
+      (getSavedSettings().confirmExit ?? 'on') === 'on'
 
-    if (shouldConfirm && !window.confirm('Close current quiz session?')) {
+    if (
+      shouldConfirm &&
+      !window.confirm('Close current quiz session?')
+    ) {
       return
+    }
+
+    if (sessionId) {
+      try {
+        const raw = localStorage.getItem('quiz_history')
+        const history: QuizSession[] = raw
+          ? JSON.parse(raw)
+          : []
+
+        const updated = history.map((item) =>
+          item.id === sessionId
+            ? {
+                ...item,
+                answers,
+                currentIndex,
+                isFinished: false,
+                timings,
+                score: getScore(questions, answers).correct,
+              }
+            : item
+        )
+
+        localStorage.setItem(
+          'quiz_history',
+          JSON.stringify(updated)
+        )
+      } catch (err) {
+        console.error('Failed to save quiz before closing:', err)
+      }
     }
 
     resetQuiz()
