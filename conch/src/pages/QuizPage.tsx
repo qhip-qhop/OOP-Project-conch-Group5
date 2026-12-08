@@ -70,9 +70,12 @@ export default function QuizPage() {
     ? parseInt(savedSettings.questionTimer, 10)
     : 0
   const isDeathMode = savedSettings.perfectMode === 'on'
-  const allowBackTracking = (savedSettings.backTracking ?? 'on') === 'on'
-
   
+  const allowBackTracking = (savedSettings.backTracking ?? 'on') === 'on'
+  const hotkeysEnabled = (savedSettings.hotkeys ?? 'on') === 'on'
+  const autoNextEnabled = savedSettings.autoNext === 'on'
+
+  const autoNextTimer = useRef<number | null>(null)
 
   const [remainingTimes, setRemainingTimes] = useState<Record<number, number>>({})
   const [questions, setQuestions] = useState<QuizQuestion[]>(() => {
@@ -281,23 +284,140 @@ export default function QuizPage() {
     return () => clearTransitionTimers()
   }, [])
 
+useEffect(() => {
+    if (!hotkeysEnabled || !showQuestions || !isAnswering || isFinished) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const isTyping =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement
+
+      if (isTyping) return
+
+      const q = questions[currentIndex]
+      if (!q) return
+
+      // 1-9: Select or toggle choice
+      if (e.key >= '1' && e.key <= '9') {
+        const choiceIndex = Number(e.key) - 1
+        const choice = q.choices?.[choiceIndex]
+        if (!choice) return
+
+        e.preventDefault()
+
+        if (q.type === 'checkbox') {
+          const currentList = (answers[currentIndex] ?? '')
+            .split('|')
+            .map((s) => s.trim())
+            .filter(Boolean)
+
+          const exists = currentList.includes(choice)
+          const nextList = exists
+            ? currentList.filter((item) => item !== choice)
+            : [...currentList, choice]
+
+          handleSelectChoice(nextList.join('|'))
+        } else {
+          handleSelectChoice(choice)
+        }
+        return
+      }
+
+      // ArrowLeft: Previous question
+      if (e.key === 'ArrowLeft') {
+        if (allowBackTracking && currentIndex > 0) {
+          e.preventDefault()
+          handlePrev()
+        }
+        return
+      }
+
+      // ArrowRight or Enter: Submit (if instantReveal) or Next / Finish
+      if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.preventDefault()
+
+        if (
+          instantReveal &&
+          !submittedAnswers[currentIndex] &&
+          (q.type === 'checkbox' || q.type === 'fill-in')
+        ) {
+          handleSubmitAnswer()
+          return
+        }
+
+        if (currentIndex < questions.length - 1) {
+          handleNext()
+        } else {
+          handleFinish()
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+    }, [
+      hotkeysEnabled,
+      showQuestions,
+      isAnswering,
+      isFinished,
+      currentIndex,
+      questions,
+      answers,
+      allowBackTracking,
+      instantReveal,
+      submittedAnswers,
+    ])
+
+  const clearAutoNextTimer = () => {
+    if (autoNextTimer.current !== null) {
+      window.clearTimeout(autoNextTimer.current)
+      autoNextTimer.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => clearAutoNextTimer()
+  }, [currentIndex])
+
   const handleSelectChoice = (choice: string) => {
     if (submittedAnswers[currentIndex]) return
 
-    setAnswers((prev) => ({
-      ...prev,
+    const updatedAnswers = {
+      ...answers,
       [currentIndex]: choice,
-    }))
+    }
+    setAnswers(updatedAnswers)
 
-    if (
-      instantReveal &&
-      (currentQuestion.type === 'mc' ||
-        currentQuestion.type === 'true/false')
-    ) {
+    const isSingleSelect =
+      currentQuestion.type === 'mc' || currentQuestion.type === 'true/false'
+
+    if (instantReveal && isSingleSelect) {
       setSubmittedAnswers((prev) => ({
         ...prev,
         [currentIndex]: true,
       }))
+    }
+
+    if (isSingleSelect && (autoNextEnabled || isDeathMode)) {
+      clearAutoNextTimer()
+
+      const wrongInDeathMode =
+        isDeathMode && !isCorrect(currentQuestion, choice)
+
+      if (wrongInDeathMode || autoNextEnabled) {
+        const delay = instantReveal ? 700 : 300
+
+        autoNextTimer.current = window.setTimeout(() => {
+          if (wrongInDeathMode) {
+            handleFinish(updatedAnswers)
+          } else if (currentIndex < questions.length - 1) {
+            goToQuestion(currentIndex + 1)
+          } else {
+            handleFinish(updatedAnswers)
+          }
+        }, delay)
+      }
     }
   }
 
@@ -346,7 +466,8 @@ export default function QuizPage() {
     }
   }
 
-  const handleFinish = () => {
+  const handleFinish = (latestAnswers: Record<number, string> = answers) => {
+    clearAutoNextTimer()
     const now = Date.now()
     const finalTimings = {
       ...timings,
@@ -357,7 +478,7 @@ export default function QuizPage() {
     setTimings(finalTimings)
     setIsFinished(true)
 
-    const { correct } = getScore(questions, answers)
+    const { correct } = getScore(questions, latestAnswers)
 
     try {
       const raw = localStorage.getItem('quiz_history')
@@ -368,7 +489,7 @@ export default function QuizPage() {
         JSON.stringify(
           history.map((item) =>
             item.id === sessionId
-              ? { ...item, score: correct, answers }
+              ? { ...item, score: correct, answers: latestAnswers }
               : item
           )
         )
