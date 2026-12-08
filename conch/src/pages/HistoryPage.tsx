@@ -109,54 +109,54 @@ export default function HistoryPage() {
               </div>
             ) : (
               paginatedItems.map((item) => (
-              <div
-                className="opacity-80 hover:opacity-90 transition-all flex w-full p-4 hover:bg-dark-bar/30 duration-200 cursor-pointer rounded-2xl items-center"
-                onClick={() => onSelectQuiz(item)}
-                key={item.id}
-              >
-                <div className="flex-2">{item.date}</div>
-                <div className="flex-4">{item.topic}</div>
-                <div className="flex-1">{item.mode}</div>
-                <div className="flex-1">{item.difficulty}</div>
-                <div className="flex-1">
-                  {item.score}/{item.totalQuestions}
-                </div>
-
                 <div
-                  className="w-10 relative flex justify-center"
-                  onClick={(e) => e.stopPropagation()}
+                  className="group/row relative has-[details[open]]:z-50 transition-all flex w-full p-4 hover:bg-dark-bar/30 duration-200 cursor-pointer rounded-2xl items-center"
+                  onClick={() => onSelectQuiz(item)}
+                  key={item.id}
                 >
-                  <details className="group relative">
-                    <summary className="list-none cursor-pointer text-lg px-2 py-1 rounded-lg hover:bg-gray-200 dark:hover:bg-white/10 transition-colors">
-                      ⋮
-                    </summary>
+                  <div className="flex-2 opacity-80 group-hover/row:opacity-100">{item.date}</div>
+                  <div className="flex-4 opacity-80 group-hover/row:opacity-100">{item.topic}</div>
+                  <div className="flex-1 opacity-80 group-hover/row:opacity-100">{item.mode}</div>
+                  <div className="flex-1 opacity-80 group-hover/row:opacity-100">{item.difficulty}</div>
+                  <div className="flex-1 opacity-80 group-hover/row:opacity-100">
+                    {item.score}/{item.totalQuestions}
+                  </div>
 
-                    <div className="absolute right-0 top-full mt-2 w-32 rounded-xl border cursor-pointer border-gray-200 dark:border-white/10 bg-white dark:bg-dark-bar color-light-text dark:color-dark-text shadow-xl z-50 overflow-hidden origin-top-right transition-all duration-300 ease-out opacity-0 scale-95 translate-y-1 group-open:opacity-100 group-open:scale-100 group-open:translate-y-0">
-                      <button
-                        type="button"
-                        onClick={() => handleRetake(item)}
-                        className="cursor-pointer w-full flex items-center gap-2 text-left px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-xs">
-                          repeat
-                        </span>
-                        Retake
-                      </button>
+                  <div
+                    className="w-10 relative flex justify-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <details name="history-menu" className="group relative">
+                      <summary className="list-none cursor-pointer text-lg px-2 py-1 rounded-lg opacity-80 hover:opacity-100 hover:bg-gray-200 dark:hover:bg-white/10 transition-colors">
+                        ⋮
+                      </summary>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id)}
-                        className="cursor-pointer w-full flex items-center gap-2 text-left px-4 py-2 text-sm text-red-500 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-xs">
-                          delete
-                        </span>
-                        Delete
-                      </button>
-                    </div>
-                  </details>
+                      <div className="absolute right-0 top-full mt-2 w-32 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-dark-bar text-light-text dark:text-dark-text shadow-xl z-50 overflow-hidden origin-top-right transition-all duration-300 ease-out opacity-0 scale-95 translate-y-1 group-open:opacity-100 group-open:scale-100 group-open:translate-y-0">
+                        <button
+                          type="button"
+                          onClick={() => handleRetake(item)}
+                          className="cursor-pointer w-full flex items-center gap-2 text-left px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-xs">
+                            repeat
+                          </span>
+                          Retake
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          className="cursor-pointer w-full flex items-center gap-2 text-left px-4 py-2 text-sm text-red-500 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-xs">
+                            delete
+                          </span>
+                          Delete
+                        </button>
+                      </div>
+                    </details>
+                  </div>
                 </div>
-              </div>
               ))
             )}
           </div>

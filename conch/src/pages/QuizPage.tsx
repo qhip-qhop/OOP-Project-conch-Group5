@@ -72,6 +72,8 @@ export default function QuizPage() {
   const isDeathMode = savedSettings.perfectMode === 'on'
   const allowBackTracking = (savedSettings.backTracking ?? 'on') === 'on'
 
+  
+
   const [remainingTimes, setRemainingTimes] = useState<Record<number, number>>({})
   const [questions, setQuestions] = useState<QuizQuestion[]>(() => {
     const saved = localStorage.getItem('quiz_questions')

@@ -56,46 +56,6 @@ const SETTINGS_LIST = [
     ],
   },
   {
-    title: 'Appearance (nope)',
-    items: [
-		{ 
-			key: 'theme',
-			label: 'theme mode',
-			options: ['dark', 'light', 'system']
-		},
-		{ 
-			key: 'palette',
-			label: 'color palette',
-			options: ['slate', 'emerald', 'amber']
-		},
-		{ 
-			key: 'fontScale',
-			label: 'font scale',
-			options: ['compact', 'default', 'large']
-		}
-    ],
-  },
-  {
-    title: 'Audio & Accessibility (nope)',
-    items: [
-		{ 
-			key: 'sfx',
-			label: 'interface sfx',
-			options: ['on', 'off']
-		},
-		{ 
-			key: 'volume',
-			label: 'volume',
-			options: ['100%', '75%', '50%', '25%', '0%']
-		},
-		{ 
-			key: 'motion',
-			label: 'reduce motion',
-			options: ['off', 'on']
-		},
-    ],
-  },
-  {
     title: 'Controls (nope)',
     items: [
 		{ key: 'hotkeys',
