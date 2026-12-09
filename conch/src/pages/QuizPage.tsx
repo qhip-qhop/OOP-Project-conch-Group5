@@ -15,10 +15,14 @@ import { getScore, isCorrect } from '../components/Scoring'
 
 type FetchPhase = 'idle' | 'fetching' | 'done'
 
-export interface QuizSession {
+interface BaseSession {
   id: string
   date: string
   topic: string
+}
+
+// QuizSession inherits id, date, and topic
+export interface QuizSession extends BaseSession {
   mode: string
   difficulty: string
   totalQuestions: number
@@ -40,7 +44,7 @@ const getSavedSettings = () => {
   }
 }
 
-
+// POLYMORPHISM
 function readStored<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
@@ -50,6 +54,7 @@ function readStored<T>(key: string, fallback: T): T {
   }
 }
 
+// ENCAPSULATION
 export default function QuizPage() {
   const savedSettings = getSavedSettings()
   const [submittedAnswers, setSubmittedAnswers] = useState<Record<number, boolean>>({})
@@ -755,6 +760,7 @@ useEffect(() => {
         )}
 
         {showQuestions && currentQuestion && isAnswering && isFinished && (
+          // ABSTRACTION
           <ScoreCard
             topic={topic}
             questions={questions}
