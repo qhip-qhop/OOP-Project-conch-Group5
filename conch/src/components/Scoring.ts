@@ -8,21 +8,71 @@ const splitChoices = (value: string) =>
 
 const normalize = (value: string) => value.trim().toLowerCase()
 
-export const isCorrect = (question: QuizQuestion, given?: string): boolean => {
-  if (!given?.trim()) return false
+// ABSTRACTION: callers only know that a checker can grade an answer.
+// How each question type is graded is hidden inside the subclasses.
+abstract class AnswerChecker {
+  // ENCAPSULATION: the expected answer is private; only check() reads it
+  #expected: string
 
-  if (question.type === 'checkbox') {
+  constructor(expected: string) {
+    this.#expected = expected
+  }
+
+  // Shared entry point used by every subclass
+  check(given?: string): boolean {
+    if (!given?.trim()) return false
+    return this.matches(given)
+  }
+
+  // Each subclass defines what "matches" means for its question type
+  protected abstract matches(given: string): boolean
+
+  // INHERITANCE: subclasses read the expected answer through this getter
+  protected get expected(): string {
+    return this.#expected
+  }
+}
+
+// INHERITANCE: extends AnswerChecker. Used for MC, true/false, and fill-in.
+class SingleAnswerChecker extends AnswerChecker {
+  protected matches(given: string): boolean {
+    return normalize(given) === normalize(this.expected)
+  }
+}
+
+// INHERITANCE: extends AnswerChecker. Used for checkbox, where order doesn't matter.
+class MultiAnswerChecker extends AnswerChecker {
+  protected matches(given: string): boolean {
     const picked = splitChoices(given).map(normalize).sort()
-    const expected = splitChoices(question.answer).map(normalize).sort()
+    const expected = splitChoices(this.expected).map(normalize).sort()
 
     return (
       picked.length === expected.length &&
       picked.every((choice, i) => choice === expected[i])
     )
   }
-
-  return normalize(given) === normalize(question.answer)
 }
+
+// POLYMORPHISM: the factory returns different subclasses, and every caller
+// uses the same check() call regardless of which one it got back.
+const checkerFor = (question: QuizQuestion): AnswerChecker =>
+  question.type === 'checkbox'
+    ? new MultiAnswerChecker(question.answer)
+    : new SingleAnswerChecker(question.answer)
+
+// Some generated checkbox questions come back with every choice joined into
+// one string ("A|B|C|D"). Split them back into separate choices.
+export const normalizeQuestion = (question: QuizQuestion): QuizQuestion => {
+  const joined = question.choices.length === 1 && question.choices[0].includes('|')
+
+  return {
+    ...question,
+    choices: joined ? splitChoices(question.choices[0]) : question.choices,
+  }
+}
+
+export const isCorrect = (question: QuizQuestion, given?: string): boolean =>
+  checkerFor(question).check(given)
 
 export const getScore = (
   questions: QuizQuestion[],

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { QuestionType } from '../services/gemini'
 
+import { playSound } from './audio'
 import typeSound from '../assets/sfx/type.wav'
 import typeBackSound from '../assets/sfx/typeback.wav'
 
@@ -37,7 +38,6 @@ export default function QuestionCard({
   choices,
   selectedChoice = '',
   onSelectChoice,
-  onSubmitAnswer,
   instantReveal,
   isAnswerSubmitted,
   isAnswerCorrect,
@@ -53,23 +53,9 @@ export default function QuestionCard({
     { char: string; index: number; id: number }[]
   >([])
 
-  const typeAudio = useRef<HTMLAudioElement | null>(null)
-  const backAudio = useRef<HTMLAudioElement | null>(null)
-
-  useEffect(() => {
-    typeAudio.current = new Audio(typeSound)
-    backAudio.current = new Audio(typeBackSound)
-  }, [])
-
-  const playSound = (audio: HTMLAudioElement | null) => {
-    if (!audio) return
-    audio.currentTime = 0
-    audio.play().catch(() => {})
-  }
-
   const handleFillChange = (value: string) => {
     if (value.length < selectedChoice.length) {
-      playSound(backAudio.current)
+      playSound(typeBackSound)
 
       const deleted = Array.from(
         { length: selectedChoice.length - value.length },
@@ -93,7 +79,7 @@ export default function QuestionCard({
         )
       }, 400)
     } else if (value.length > selectedChoice.length) {
-      playSound(typeAudio.current)
+      playSound(typeSound)
     }
 
     onSelectChoice(value)
@@ -110,8 +96,8 @@ export default function QuestionCard({
   }
 
   return (
-    <div className="w-full max-w-3xl">
-      <div className="flex flex-col gap-4 p-6 rounded-2xl transition-colors">
+    <div className="w-full">
+      <div className="flex flex-col gap-4 transition-colors">
         <div className="text-sm text-light-text/70 dark:text-dark-text/70">
           Question {id} - {typeNames[type]}
         </div>

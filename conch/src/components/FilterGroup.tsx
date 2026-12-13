@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import type { ChangeEvent } from 'react'
 
+import { playSound } from './audio'
 import pipSound from '../assets/sfx/pipsound.wav'
 
 interface FilterGroupProps {
@@ -55,14 +56,8 @@ export default function FilterGroup({
     return () => window.removeEventListener('resize', updateHighlight)
   }, [selected, custom])
 
-  const playSound = () => {
-    const audio = new Audio(pipSound)
-    audio.volume = 0.5
-    audio.play().catch(() => {})
-  }
-
   const handleClick = (option: string) => {
-    playSound()
+    playSound(pipSound, 0.5)
 
     if (option === 'custom') {
       setCustom(true)
