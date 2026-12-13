@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ChangeEvent, FormEvent, CSSProperties } from 'react'
 
+import { playSound } from './audio'
 import typeSound from '../assets/sfx/type.wav'
 import typeBackSound from '../assets/sfx/typeback.wav'
+import TypedText, { useTypewriter } from './TypedText'
 
 interface HeroInputProps {
   value: string
@@ -25,31 +27,7 @@ export default function HeroInput({
     { char: string; index: number; id: number }[]
   >([])
   const [isFocused, setIsFocused] = useState(false)
-
-  const typeAudio = useRef<HTMLAudioElement | null>(null)
-  const backAudio = useRef<HTMLAudioElement | null>(null)
-
-  useLayoutEffect(() => {
-    const type = new Audio(typeSound)
-    const back = new Audio(typeBackSound)
-
-    type.preload = 'auto'
-    back.preload = 'auto'
-
-    typeAudio.current = type
-    backAudio.current = back
-
-    return () => {
-      type.pause()
-      back.pause()
-    }
-  }, [])
-
-  const playSound = (audio: HTMLAudioElement | null) => {
-    if (!audio) return
-    audio.currentTime = 0
-    audio.play().catch(() => {})
-  }
+  const typedPlaceholder = useTypewriter('Type a topic...', 18, 0)
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.target.files ?? [])
@@ -76,7 +54,7 @@ export default function HeroInput({
     const newValue = event.target.value
 
     if (newValue.length < value.length) {
-      playSound(backAudio.current)
+      playSound(typeBackSound)
 
       const deleted = Array.from(
         { length: value.length - newValue.length },
@@ -100,7 +78,7 @@ export default function HeroInput({
         )
       }, 400)
     } else if (newValue.length > value.length) {
-      playSound(typeAudio.current)
+      playSound(typeSound)
     }
 
     onChange(newValue)
@@ -114,11 +92,11 @@ export default function HeroInput({
   return (
     <section className="w-full max-w-175 flex flex-col items-center justify-center gap-5">
       <h1 className="m-0 text-[clamp(2rem,2vw+1.2rem,3rem)] leading-tight text-light-text dark:text-dark-text text-center font-mono">
-        What's today's topic?
+        <TypedText text="What's today's topic?" speed={18} />
       </h1>
 
       <form onSubmit={handleSubmit} className="w-full">
-        <div className="w-full flex items-center gap-3 border border-light-text/35 dark:border-dark-text/35 rounded-full bg-light-bar dark:bg-dark-bar p-[0.6rem_0.9rem_0.6rem_0.5rem] transition-colors">
+        <div data-morph="hero" className="hero-pill-enter w-full flex items-center gap-3 border border-light-text/35 dark:border-dark-text/35 rounded-full bg-light-bar dark:bg-dark-bar p-[0.6rem_0.9rem_0.6rem_0.5rem] transition-colors">
           <input
             type="file"
             id="file-attachment"
@@ -144,7 +122,7 @@ export default function HeroInput({
               disabled={disabled}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder={isFocused || value ? '' : 'Type a topic...'}
+              placeholder={isFocused || value ? '' : typedPlaceholder}
               spellCheck="false"
               className="w-full border-none bg-transparent text-light-text dark:text-dark-text text-lg leading-[1.4] px-1 py-2 outline-none font-mono transition-colors selection:bg-light-text selection:text-light-bg dark:selection:bg-dark-text dark:selection:text-dark-bg"
             />
@@ -169,14 +147,14 @@ export default function HeroInput({
             </div>
           </div>
         </div>
-        <div className='flex justify-center p-4 opacity-70'>Conch is AI and can make mistakes.</div>
+        <div className='flex justify-center p-4 opacity-70'><TypedText text="Conch is AI and can make mistakes." speed={18} /></div>
       </form>
             {files.length > 0 && (
         <div className="w-full flex flex-wrap gap-2">
           {files.map((file, index) => (
             <div
               key={`${file.name}-${file.size}`}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-light-bar dark:bg-dark-bar text-light-text dark:text-dark-text text-sm"
+              className="file-pop flex items-center gap-2 px-3 py-2 rounded-xl bg-light-bar dark:bg-dark-bar text-light-text dark:text-dark-text text-sm"
             >
               <span className="truncate max-w-55">
                 {file.name}
@@ -197,4 +175,3 @@ export default function HeroInput({
     </section>
   )
 }
-

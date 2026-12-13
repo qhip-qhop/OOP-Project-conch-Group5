@@ -66,3 +66,67 @@ html.dark {
   0% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+@keyframes quizContentIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.quiz-content-enter {
+  animation: quizContentIn 0.5s ease-out 0.3s both;
+}
+
+@keyframes quizCardOut {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 0; transform: scale(0.96) translateY(-8px); }
+}
+
+.quiz-card-exit {
+  animation: quizCardOut 0.2s ease-in forwards;
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.page-enter {
+  animation: pageEnter 0.2s ease-out both;
+}
+
+@keyframes questionStep {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.question-step {
+  animation: questionStep 0.35s ease-out both;
+}
+
+@keyframes dialogFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialogFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dialogCardIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialogCardOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+.dialog-fade-in { animation: dialogFadeIn 0.2s ease-out both; }
+.dialog-fade-out { animation: dialogFadeOut 0.2s ease-in both; }
+.dialog-card-in { animation: dialogCardIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dialog-card-out { animation: dialogCardOut 0.2s ease-in both; }
+
+@keyframes filePop {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.file-pop { animation: filePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@keyframes heroPillIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-pill-enter { animation: heroPillIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }

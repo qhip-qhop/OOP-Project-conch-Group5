@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { Routes, Route } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Routes, Route, useLocation } from 'react-router'
 
 import Navbar from './components/Navbar'
 import QuizPage from './pages/QuizPage'
 import HistoryPage from './pages/HistoryPage'
 import SettingsPage from './pages/SettingsPage'
 
+import { playSound } from './components/audio'
 import lightModeSound from './assets/sfx/lightmodereal.wav'
 import darkModeSound from './assets/sfx/darkmodereal.wav'
 
@@ -20,9 +21,8 @@ const getInitialTheme = (): Theme => {
 }
 
 export default function App() {
+  const location = useLocation()
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
-
-  const soundsRef = useRef<Record<Theme, HTMLAudioElement> | null>(null)
 
   useEffect(() => {
     document.documentElement.classList.toggle(
@@ -33,24 +33,12 @@ export default function App() {
     localStorage.setItem('theme', theme)
   }, [theme])
 
-  useEffect(() => {
-    soundsRef.current = {
-      light: new Audio(lightModeSound),
-      dark: new Audio(darkModeSound),
-    }
-  }, [])
-
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light'
 
     setTheme(next)
 
-    const audio = soundsRef.current?.[next]
-
-    if (audio) {
-      audio.currentTime = 0
-      audio.play().catch(() => {})
-    }
+    playSound(next === 'light' ? lightModeSound : darkModeSound)
   }
 
   return (
@@ -62,11 +50,13 @@ export default function App() {
           onToggleTheme={toggleTheme}
         />
 
+        <div key={location.pathname} className="pt-12 page-enter">
         <Routes>
           <Route path="/" element={<QuizPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
+        </div>
 
       </div>
     </div>

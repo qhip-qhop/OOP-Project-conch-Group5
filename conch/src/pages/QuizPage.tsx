@@ -5,13 +5,23 @@ import FilterGroup from '../components/FilterGroup'
 import HeroInput from '../components/HeroInput'
 import QuestionCard from '../components/QuestionCard'
 import LoadingCard from '../components/LoadingCard'
+import MorphCard from '../components/MorphCard'
+import { playSound } from '../components/audio'
+import { useDialog } from '../components/Dialog'
 import ScoreCard from '../components/ScoreCard'
+
+import tickSound from '../assets/sfx/tick.wav'
+import sfx0to25 from '../assets/sfx/0to25.wav'
+import sfx26to50 from '../assets/sfx/26to50.wav'
+import sfx51to75 from '../assets/sfx/51to75.wav'
+import sfx76to89 from '../assets/sfx/76to89.wav'
+import sfx90to100 from '../assets/sfx/90to100.wav'
 
 import {
   generateQuiz,
   type QuizQuestion,
 } from '../services/gemini'
-import { getScore, isCorrect } from '../components/Scoring'
+import { getScore, isCorrect, normalizeQuestion } from '../components/Scoring'
 
 type FetchPhase = 'idle' | 'fetching' | 'done'
 
@@ -21,7 +31,7 @@ interface BaseSession {
   topic: string
 }
 
-// QuizSession inherits id, date, and topic
+// INHERITANCE: QuizSession extends BaseSession, so it inherits id, date, and topic
 export interface QuizSession extends BaseSession {
   mode: string
   difficulty: string
@@ -44,7 +54,7 @@ const getSavedSettings = () => {
   }
 }
 
-// POLYMORPHISM
+// POLYMORPHISM: one generic function reads any stored type
 function readStored<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
@@ -54,7 +64,7 @@ function readStored<T>(key: string, fallback: T): T {
   }
 }
 
-// ENCAPSULATION
+// ENCAPSULATION: quiz state and storage access stay inside this component
 export default function QuizPage() {
   const savedSettings = getSavedSettings()
   const [submittedAnswers, setSubmittedAnswers] = useState<Record<number, boolean>>({})
@@ -75,11 +85,12 @@ export default function QuizPage() {
     ? parseInt(savedSettings.questionTimer, 10)
     : 0
   const isDeathMode = savedSettings.perfectMode === 'on'
-  
+
   const allowBackTracking = (savedSettings.backTracking ?? 'on') === 'on'
   const hotkeysEnabled = (savedSettings.hotkeys ?? 'on') === 'on'
   const autoNextEnabled = savedSettings.autoNext === 'on'
 
+  const { alert, confirm } = useDialog()
   const autoNextTimer = useRef<number | null>(null)
 
   const [remainingTimes, setRemainingTimes] = useState<Record<number, number>>({})
@@ -87,7 +98,7 @@ export default function QuizPage() {
     const saved = localStorage.getItem('quiz_questions')
     if (!saved) return []
     try {
-      return JSON.parse(saved)
+      return (JSON.parse(saved) as QuizQuestion[]).map(normalizeQuestion)
     } catch {
       return []
     }
@@ -114,6 +125,7 @@ export default function QuizPage() {
   })
   const [files, setFiles] = useState<File[]>([])
   const [fetchPhase, setFetchPhase] = useState<FetchPhase>('idle')
+  const [textFading, setTextFading] = useState(false)
 
   const [showQuestions, setShowQuestions] = useState(() => {
     const saved = localStorage.getItem('quiz_questions')
@@ -141,6 +153,37 @@ export default function QuizPage() {
   const [sessionId, setSessionId] = useState<string | null>(() => {
     return localStorage.getItem('quiz_session_id')
   })
+
+  // The score screen appears only after the card has faded out.
+  // The score sound plays on that card -> score transition, not on reopen.
+  const [scoreShown, setScoreShown] = useState(isFinished)
+
+  useEffect(() => {
+    if (!isFinished) {
+      setScoreShown(false)
+      return
+    }
+    if (scoreShown) return
+
+    const timer = window.setTimeout(() => {
+      const percent = getScore(questions, answers).percent
+      const scoreSrc =
+        percent <= 25 ? sfx0to25
+          : percent <= 50 ? sfx26to50
+          : percent <= 75 ? sfx51to75
+          : percent <= 89 ? sfx76to89
+          : sfx90to100
+
+      playSound(scoreSrc, 0.6)
+
+      setScoreShown(true)
+    }, 200)
+
+    transitionTimers.current.push(timer)
+  }, [isFinished])
+
+  // Once the current question has an answer, it can't be revisited
+  const canGoBack = allowBackTracking && !answers[currentIndex]?.trim()
 
   const transitionTimers = useRef<number[]>([])
   const questionStartedAt = useRef(Date.now())
@@ -180,7 +223,7 @@ export default function QuizPage() {
         session: QuizSession
       }
 
-      setQuestions(session.questions)
+      setQuestions(session.questions.map(normalizeQuestion))
       setAnswers(session.answers || {})
       setTopic(session.topic)
       setSessionId(session.id)
@@ -197,6 +240,7 @@ export default function QuizPage() {
           session.totalQuestions)
 
       setIsFinished(completed)
+      setScoreShown(completed)
 
       setTimings(session.timings || {})
 
@@ -276,6 +320,8 @@ export default function QuizPage() {
     }
 
     const interval = window.setInterval(() => {
+      playSound(tickSound, 0.4)
+
       setRemainingTimes((prev) => ({
         ...prev,
         [currentIndex]: Math.max(0, (prev[currentIndex] ?? timerLimit) - 1),
@@ -284,12 +330,12 @@ export default function QuizPage() {
 
     return () => window.clearInterval(interval)
   }, [currentRemaining, timerLimit, showQuestions, isAnswering, isFinished, currentIndex, questions.length])
-  
+
   useEffect(() => {
     return () => clearTransitionTimers()
   }, [])
 
-useEffect(() => {
+  useEffect(() => {
     if (!hotkeysEnabled || !showQuestions || !isAnswering || isFinished) return
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -331,7 +377,7 @@ useEffect(() => {
 
       // ArrowLeft: Previous question
       if (e.key === 'ArrowLeft') {
-        if (allowBackTracking && currentIndex > 0) {
+        if (canGoBack && currentIndex > 0) {
           e.preventDefault()
           handlePrev()
         }
@@ -361,18 +407,18 @@ useEffect(() => {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-    }, [
-      hotkeysEnabled,
-      showQuestions,
-      isAnswering,
-      isFinished,
-      currentIndex,
-      questions,
-      answers,
-      allowBackTracking,
-      instantReveal,
-      submittedAnswers,
-    ])
+  }, [
+    hotkeysEnabled,
+    showQuestions,
+    isAnswering,
+    isFinished,
+    currentIndex,
+    questions,
+    answers,
+    canGoBack,
+    instantReveal,
+    submittedAnswers,
+  ])
 
   const clearAutoNextTimer = () => {
     if (autoNextTimer.current !== null) {
@@ -427,11 +473,11 @@ useEffect(() => {
   }
 
   const handleSubmitAnswer = () => {
-  const answer = answers[currentIndex]
+    const answer = answers[currentIndex]
 
-  if (!answer || !answer.trim()) return
+    if (!answer || !answer.trim()) return
 
-  setSubmittedAnswers((prev) => ({
+    setSubmittedAnswers((prev) => ({
       ...prev,
       [currentIndex]: true,
     }))
@@ -465,7 +511,7 @@ useEffect(() => {
   }
 
   const handlePrev = () => {
-    if (!allowBackTracking) return
+    if (!canGoBack) return
     if (currentIndex > 0) {
       goToQuestion(currentIndex - 1)
     }
@@ -512,11 +558,12 @@ useEffect(() => {
     questionStartedAt.current = Date.now()
   }
 
-    const handleGenerate = async () => {
-    const count = Number(questioncount)
+  const handleGenerate = async () => {
+    // Empty custom count falls back to 3
+    const count = questioncount.trim() === '' ? 3 : Number(questioncount)
 
     if (!Number.isInteger(count) || count < 1 || count > 50) {
-      window.alert('Enter a question count between 1 and 50.')
+      await alert('Enter a question count between 1 and 50.')
       return
     }
 
@@ -545,13 +592,13 @@ useEffect(() => {
       }
 
       setTopic(data.topic)
-      setQuestions(data.questions)
+      setQuestions(data.questions.map(normalizeQuestion))
       setAnswers({})
       setCurrentIndex(0)
 
       const newSession: QuizSession = {
         id: crypto.randomUUID(),
-        date: new Date().toLocaleDateString('en-US', {
+         date: new Date().toLocaleDateString('en-US', {
           month: 'short',
           day: '2-digit',
           year: 'numeric',
@@ -561,7 +608,7 @@ useEffect(() => {
         difficulty,
         totalQuestions: data.questions.length,
         score: 0,
-        questions: data.questions,
+        questions: data.questions.map(normalizeQuestion),
         answers: {},
 
         currentIndex: 0,
@@ -580,20 +627,28 @@ useEffect(() => {
         console.error('Failed to save to history:', e)
       }
 
-      // ???? wat this do
+      // Keep the loader up for at least 5s, hold "Done!" briefly,
+      // fade the text out, then let the same box grow into the quiz.
       const remaining = Math.max(0, 5000 - (performance.now() - start))
 
       const doneTimer = window.setTimeout(() => {
         setFetchPhase('done')
 
-        const exitTimer = window.setTimeout(() => {
-          questionStartedAt.current = Date.now()
-          setShowQuestions(true)
-          setLoading(false)
-          setFetchPhase('idle')
-        }, 1000)
+        const fadeTimer = window.setTimeout(() => {
+          setTextFading(true)
 
-        transitionTimers.current.push(exitTimer)
+          const swapTimer = window.setTimeout(() => {
+            questionStartedAt.current = Date.now()
+            setShowQuestions(true)
+            setLoading(false)
+            setFetchPhase('idle')
+            setTextFading(false)
+          }, 500)
+
+          transitionTimers.current.push(swapTimer)
+        }, 800)
+
+        transitionTimers.current.push(fadeTimer)
       }, remaining)
 
       transitionTimers.current.push(doneTimer)
@@ -622,13 +677,13 @@ useEffect(() => {
     localStorage.removeItem('quiz_session_id')
   }
 
-  const handleCloseQuiz = () => {
+  const handleCloseQuiz = async () => {
     const shouldConfirm =
       (getSavedSettings().confirmExit ?? 'on') === 'on'
 
     if (
       shouldConfirm &&
-      !window.confirm('Close current quiz session?')
+      !(await confirm('Close current quiz session?'))
     ) {
       return
     }
@@ -668,16 +723,18 @@ useEffect(() => {
 
   const currentQuestion = questions[currentIndex]
   const isLastQuestion = currentIndex === questions.length - 1
-  const hasAnswered =
-  answers[currentIndex] !== undefined &&
-  answers[currentIndex].trim() !== ''
-
-  const currentIsCorrect = hasAnswered && isCorrect(currentQuestion, answers[currentIndex])
   const isAnswerSubmitted = submittedAnswers[currentIndex] ?? false
 
   const isAnswerCorrect =
     isAnswerSubmitted &&
     isCorrect(currentQuestion, answers[currentIndex] ?? '')
+
+  const showScore =
+    showQuestions && !!currentQuestion && isAnswering && isFinished && scoreShown
+
+  const stageVisible =
+    (fetchPhase !== 'idle' && !showQuestions) ||
+    (showQuestions && !!currentQuestion && isAnswering && !showScore)
 
   return (
     <div className="w-full">
@@ -708,68 +765,74 @@ useEffect(() => {
         />
       </div>
 
-      {showQuestions && currentQuestion && isAnswering && !isFinished && (
-        <div className="flex flex-row justify-end">
-          <button
-            className="material-symbols-outlined text-3xl! cursor-pointer"
-            onClick={handleCloseQuiz}
-          >
-            close
-          </button>
-        </div>
-      )}
-
-      <div className="flex flex-col justify-center items-center min-h-[60vh]">
-        {fetchPhase !== 'idle' && !showQuestions && (
-          <LoadingCard status={fetchPhase} />
-        )}
-
-        {showQuestions && currentQuestion && isAnswering && !isFinished && (
-          <div className="w-full flex flex-col items-center justify-center gap-4">
-            <div className="lowercase text-light-text/60 dark:text-dark-text/60">
-              {topic}
-            </div>
-
-            <div className="flex items-center gap-4 text-light-text/60 dark:text-dark-text/60">
-              {timerLimit > 0 && (
-                <span className={`font-mono font-bold ${currentRemaining <= 5 ? 'text-incorrect' : ''}`}>
-                  {currentRemaining}s
-                </span>
-              )}
-            </div>
-
-          <QuestionCard
-            id={currentQuestion.id}
-            type={currentQuestion.type}
-            question={currentQuestion.question}
-            choices={currentQuestion.choices}
-            selectedChoice={answers[currentIndex]}
-            onSelectChoice={handleSelectChoice}
-            onSubmitAnswer={handleSubmitAnswer}
-            instantReveal={instantReveal}
-            isAnswerSubmitted={isAnswerSubmitted}
-            isAnswerCorrect={isAnswerCorrect}
-            onNext={handleNext}
-            onPrev={handlePrev}
-            onFinish={handleFinish}
-            isFirstQuestion={currentIndex === 0 || !allowBackTracking}
-            isLastQuestion={isLastQuestion}
-          />
+      <div className="flex flex-col items-center min-h-[60vh] justify-center py-12">
+        {showScore && (
+          <div className="w-full flex justify-center">
+            <ScoreCard
+              topic={topic}
+              questions={questions}
+              answers={answers}
+              timings={timings}
+              revealAnswers={getSavedSettings().revealAnswers === 'on'}
+              onRetake={handleRetake}
+              onNewQuiz={resetQuiz}
+            />
           </div>
-
         )}
 
-        {showQuestions && currentQuestion && isAnswering && isFinished && (
-          // ABSTRACTION
-          <ScoreCard
-            topic={topic}
-            questions={questions}
-            answers={answers}
-            timings={timings}
-            revealAnswers={getSavedSettings().revealAnswers === 'on'}
-            onRetake={handleRetake}
-            onNewQuiz={resetQuiz}
-          />
+        {stageVisible && (
+          <MorphCard size={showQuestions ? 'wide' : 'narrow'} exiting={isFinished}>
+            {showQuestions && currentQuestion ? (
+              <div className="quiz-content-enter flex flex-col gap-4">
+                <div className="flex items-center justify-between text-light-text/60 dark:text-dark-text/60">
+                  <span className="lowercase">{topic}</span>
+
+                  <div className="flex items-center gap-4">
+                    {timerLimit > 0 && (
+                      <span className={`font-mono font-bold ${currentRemaining <= 5 ? 'text-incorrect' : ''}`}>
+                        {currentRemaining}s
+                      </span>
+                    )}
+
+                    {!isFinished && (
+                      <button
+                        type="button"
+                        className="material-symbols-outlined text-3xl! cursor-pointer"
+                        onClick={handleCloseQuiz}
+                      >
+                        close
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div key={currentIndex} className="question-step">
+                  <QuestionCard
+                    id={currentQuestion.id}
+                    type={currentQuestion.type}
+                    question={currentQuestion.question}
+                    choices={currentQuestion.choices}
+                    selectedChoice={answers[currentIndex]}
+                    onSelectChoice={handleSelectChoice}
+                    onSubmitAnswer={handleSubmitAnswer}
+                    instantReveal={instantReveal}
+                    isAnswerSubmitted={isAnswerSubmitted}
+                    isAnswerCorrect={isAnswerCorrect}
+                    onNext={handleNext}
+                    onPrev={handlePrev}
+                    onFinish={handleFinish}
+                    isFirstQuestion={currentIndex === 0 || !canGoBack}
+                    isLastQuestion={isLastQuestion}
+                  />
+                </div>
+              </div>
+            ) : (
+              <LoadingCard
+                status={fetchPhase === 'done' ? 'done' : 'fetching'}
+                fading={textFading}
+              />
+            )}
+          </MorphCard>
         )}
 
         {!loading && fetchPhase === 'idle' && !isAnswering && (

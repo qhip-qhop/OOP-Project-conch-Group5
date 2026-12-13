@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { QuizQuestion } from '../services/gemini'
 import { formatAnswer, formatDuration, getScore, isCorrect } from './Scoring'
+import { morphTo } from './morph'
 
 interface ScoreCardProps {
   topic: string
@@ -105,6 +106,7 @@ function ReviewOptions({ question, given }: { question: QuizQuestion; given?: st
   )
 }
 
+// ABSTRACTION: ScoreCard renders the results it's given and doesn't know how scoring works
 export default function ScoreCard({
   topic,
   questions,
@@ -155,18 +157,20 @@ export default function ScoreCard({
         }
       `}</style>
 
-      <div className="w-full flex items-start justify-center pt-12">
+      <div className="w-full flex items-start justify-center pt-0">
         {revealAnswers && (
           <div
-            className={`overflow-hidden transition-all duration-500 ease-in-out ${
-              open ? 'flex-1 min-w-0 pr-6 opacity-100' : 'w-0 h-0 opacity-0 invisible'
+            className={`grid overflow-hidden min-w-0 transition-[grid-template-columns,opacity,visibility,padding,flex-grow] duration-[650ms] ease-[cubic-bezier(0.76,0,0.24,1)] ${
+              open
+                ? 'grid-cols-[minmax(0,1fr)] grow pr-6 opacity-100 visible'
+                : 'grid-cols-[minmax(0,0fr)] grow-0 pr-0 opacity-0 invisible'
             }`}
           >
             <div className="w-[42rem] shrink-0 flex flex-col gap-6">
               {questions.map((question, index) => (
                 <div
                   key={index}
-                  className={`flex flex-col gap-2 text-light-text dark:text-dark-text transition-all duration-500 ease-in-out ${
+                  className={`flex flex-col gap-2 text-light-text dark:text-dark-text transition-[opacity,transform] duration-[650ms] ease-[cubic-bezier(0.76,0,0.24,1)] ${
                     open ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
                   }`}
                   style={{
@@ -264,14 +268,24 @@ export default function ScoreCard({
               </button>
             )}
 
-            <button type="button" onClick={onRetake} className={buttonClass}>
+            <button
+              type="button"
+              onClick={(e) => {
+                morphTo(e.currentTarget, '[data-morph="quiz"]')
+                onRetake()
+              }}
+              className="px-4 py-2 rounded-xl bg-light-text dark:bg-dark-text text-light-bg dark:text-dark-bg font-bold cursor-pointer transition-all duration-200 ease-in-out hover:opacity-90 hover:-translate-y-0.5 active:scale-95"
+            >
               Retake
             </button>
 
             <button
               type="button"
-              onClick={onNewQuiz}
-              className="px-4 py-2 rounded-xl bg-light-text dark:bg-dark-text text-light-bg dark:text-dark-bg font-bold cursor-pointer transition-all duration-200 ease-in-out hover:opacity-90 hover:-translate-y-0.5 active:scale-95"
+              onClick={(e) => {
+                morphTo(e.currentTarget, '[data-morph="hero"]')
+                onNewQuiz()
+              }}
+              className="px-4 py-2 rounded-xl border-2 border-dashed border-light-text/50 dark:border-dark-text/50 text-light-text dark:text-dark-text cursor-pointer transition-all duration-200 ease-in-out hover:border-solid hover:-translate-y-0.5 active:scale-95"
             >
               New quiz
             </button>
